@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gemini Chatbot</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        .message-bubble.user {
+            background-color: #5d5dff;
+            color: white;
+            align-self: flex-end;
+            border-bottom-right-radius: 0;
+        }
+        .message-bubble.bot {
+            background-color: #e5e7eb;
+            color: #1f2937;
+            align-self: flex-start;
+            border-bottom-left-radius: 0;
+        }
+        .message-bubble {
+            max-width: 80%;
+            padding: 12px 16px;
+            border-radius: 20px;
+            margin-bottom: 8px;
+            word-wrap: break-word;
+        }
+        .chat-container {
+            height: calc(100vh - 8rem);
+            overflow-y: auto;
+            -ms-overflow-style: none; /* IE and Edge */
+            scrollbar-width: none; /* Firefox */
+        }
+        .chat-container::-webkit-scrollbar {
+            display: none;
+        }
+        .ai-selection {
+            display: flex;
+            justify-content: center;
+            gap: 1rem;
+            margin-bottom: 1rem;
+        }
+        .ai-selection button {
+            padding: 0.5rem 1.5rem;
+            border-radius: 9999px;
+            border: 2px solid #5d5dff;
+            background-color: white;
+            color: #5d5dff;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.3s, color 0.3s;
+        }
+        .ai-selection button.active,
+        .ai-selection button:hover {
+            background-color: #5d5dff;
+            color: white;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 flex items-center justify-center min-h-screen">
+    <div class="bg-white rounded-3xl shadow-xl w-full max-w-2xl h-[90vh] flex flex-col p-6">
+        <!-- Header -->
+        <div class="flex items-center space-x-4 mb-6">
+            <div class="bg-indigo-600 rounded-full w-10 h-10 flex items-center justify-center">
+                <span class="text-white font-bold text-xl">S</span>
+            </div>
+            <h1 class="text-3xl font-bold text-gray-800">lyra</h1>
+        </div>
+   <div class="ai-selection" role="group" aria-label="Select AI">
+            <button id="btnGemini" class="active" data-backend="https://script.google.com/macros/s/AKfycbzCESxWcYhM2nQ3YHi2pYcuesikuqt8z9CF8AEdzyf-RP0HbBLKq8NseSxPQls5C5dc/exec">Gemini</button>
+            <button id="btnChatGPT" data-backend="https://script.google.com/macros/s/AKfycbxSLRLlc5BSOdl-FGkKKceqTvPNrq_eQtn5VRDviYC0vz8rIlKgnVnI8766bx5ngmC-/exec">ChatGPT</button>
+        </div>
+        <!-- Chat Area -->
+        <div id="chat-messages" class="chat-container flex flex-col flex-grow space-y-4">
+            <!-- Messages will be added here dynamically -->
+        </div>
+
+        <!-- Message Input -->
+        <div class="mt-6 flex space-x-4 items-center">
+            <input type="text" id="user-input" class="flex-grow p-4 border border-gray-300 rounded-full focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all duration-300" placeholder="Type your message...">
+            <button id="send-button" class="bg-indigo-600 hover:bg-indigo-700 text-white p-4 rounded-full transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-6 h-6">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 12L3.269 3.126A59.768 59.768 0 0121.485 12 59.77 59.77 0 013.27 20.876L5.999 12zm0 0h7.5" />
+                </svg>
+            </button>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const userInput = document.getElementById('user-input');
+            const sendButton = document.getElementById('send-button');
+            const chatMessages = document.getElementById('chat-messages');
+             const aiButtons = document.querySelectorAll('.ai-selection button');
+            let activeBackendUrl = aiButtons[0].dataset.backend;
+ aiButtons.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    aiButtons.forEach(b => b.classList.remove('active'));
+                    btn.classList.add('active');
+                    activeBackendUrl = btn.dataset.backend;
+                    // Optionally show which AI is selected in chat
+                    addMessage(`Switched to ${btn.textContent} AI.`, 'bot');
+                });
+            });
+            // IMPORTANT: Replace with your deployed Google Apps Script URL
+            const backendUrl = 'https://script.google.com/macros/s/AKfycbzCESxWcYhM2nQ3YHi2pYcuesikuqt8z9CF8AEdzyf-RP0HbBLKq8NseSxPQls5C5dc/exec';
+
+            // Function to add a message to the chat
+            function addMessage(text, sender) {
+                const messageBubble = document.createElement('div');
+                messageBubble.classList.add('message-bubble', sender);
+                messageBubble.textContent = text;
+                chatMessages.appendChild(messageBubble);
+                chatMessages.scrollTop = chatMessages.scrollHeight;
+            }
+
+            // Function to handle the chat logic
+            async function sendMessage() {
+                const message = userInput.value.trim();
+                if (message === '') return;
+
+                addMessage(message, 'user');
+                userInput.value = '';
+                userInput.disabled = true;
+                sendButton.disabled = true;
+
+                // Add a placeholder for the bot's response
+                const botTyping = document.createElement('div');
+                botTyping.classList.add('message-bubble', 'bot', 'animate-pulse');
+                botTyping.textContent = 'Typing...';
+                chatMessages.appendChild(botTyping);
+                chatMessages.scrollTop = chatMessages.scrollHeight;
+
+                try {
+                    const response = await fetch(backendUrl, {
+                        method: 'POST',
+                        body: JSON.stringify({ message: message }),
+                        headers: {
+                            'Content-Type': 'text/plain', // Use text/plain for Apps Script to handle the body easily
+                        },
+                    });
+
+                    if (!response.ok) {
+                        throw new Error(`HTTP error! Status: ${response.status}`);
+                    }
+
+                    const data = await response.json();
+                    
+                    // Remove the typing indicator
+                    chatMessages.removeChild(botTyping);
+
+                    // Add the bot's response
+                    addMessage(data.response, 'bot');
+                } catch (error) {
+                    console.error('Error:', error);
+                    // Remove the typing indicator and show an error message
+                    chatMessages.removeChild(botTyping);
+                    addMessage('Sorry, an error occurred. Please try again.', 'bot');
+                } finally {
+                    userInput.disabled = false;
+                    sendButton.disabled = false;
+                    userInput.focus();
+                }
+            }
+
+            // Event listeners for sending messages
+            sendButton.addEventListener('click', sendMessage);
+            userInput.addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') {
+                    sendMessage();
+                }
+            });
+
+            // Initial bot message
+            addMessage('Hello! I am Lyra,the official chatbot of SmartNote..How can I help you today?', 'bot');
+        });
+    </script>
+</body>
+</html>
